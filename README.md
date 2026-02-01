@@ -115,35 +115,7 @@ A client has sites (gas stations) and a site has tanks. Inspectors inspect tanks
 ---
 
 ### tank_inspection.parquet
-(All inspection tables share schema)
 
-| Column | Type | Description |
-|---|---|---|
-| inspection_event_id | string | Unique inspection ID |
-| tank_id | int | Tank inspected |
-| site_id | int | Site |
-| client_id | int | Client |
-| inspector_id | string | Inspector UUID |
-| inspection_date | date | Inspection date |
-| air_temp_f | float | Air temperature |
-| ground_temp_f | float | Ground temperature |
-| corrosion_severity_code | enum | Corrosion severity |
-| atg_test_result_code | enum | ATG test result |
-| secondary_containment_compromised | boolean | Containment failure |
-| inventory_variance_gpd | float | Inventory variance |
-| leak_detection_functional | boolean | Leak detection operational |
-| inspection_result_code | enum | Overall result |
-| corrective_action_required | boolean | Repair required |
-
----
-
-### tank_leaks_training.parquet
-| Column | Type | Description |
-|---|---|---|
-| tank_id | int | Tank |
-| site_id | int | Site |
-| client_id | int | Client |
-| leak_date | date | Leak date |
 
 
 
