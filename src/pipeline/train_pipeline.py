@@ -5,7 +5,6 @@ import argparse
 
 from src.components.data_transformation import build_training_frame
 from src.components.model_trainer import train_model
-from src.logger import logging
 
 
 def run_train(data_dir: Path, output_dir: Path, horizon_days: int) -> int:
@@ -21,7 +20,6 @@ def run_train(data_dir: Path, output_dir: Path, horizon_days: int) -> int:
         time_col="inspection_date",
     )
 
-    logging.info("Training complete. Metrics: %s", artifacts.metrics)
     print("Training complete.")
     print(f"Model: {artifacts.model_path}")
     print(f"Metrics: {artifacts.metrics_path}")

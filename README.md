@@ -138,20 +138,33 @@ A client has sites (gas stations) and a site has tanks. Inspectors inspect tanks
 
 ## How to run
 
-Train the model and save artifacts:
+Clone the repo:
 
 ```bash
-python main.py train --data-dir data --output-dir artifacts --horizon-days 120
+git clone <YOUR_REPO_URL>
+cd titan-ds-assessment
 ```
 
-Generate predictions:
+Install dependencies with uv:
 
 ```bash
-python main.py predict --data-dir data --model-path artifacts/model.joblib --output-path artifacts/predictions.parquet
+uv sync
+```
+
+Train the models (logreg, rf, gb, xgb) and save the best pipeline:
+
+```bash
+uv run python main.py train --data-dir data --output-dir artifacts --horizon-days 120
+```
+
+Generate predictions with the saved model:
+
+```bash
+uv run python main.py predict --data-dir data --model-path artifacts/model.joblib --output-path artifacts/predictions.parquet
 ```
 
 Run tests:
 
 ```bash
-python -m unittest
+uv run python -m unittest
 ```

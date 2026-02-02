@@ -8,6 +8,7 @@ seaborn
 ipykernel
 pyarrow
 fastparquet
-sys
 logging
 setuptools
+xgboost
+catboost
