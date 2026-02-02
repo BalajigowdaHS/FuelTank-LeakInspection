@@ -1,17 +1,14 @@
-[project]
+[Titan Cloud Software Data Science Intern Assessment]
 name = "titan-ds-assessment"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "fastparquet>=2025.12.0",
-    "ipykernel>=7.1.0",
     "matplotlib>=3.10.8",
     "numpy>=2.4.2",
     "pandas>=3.0.0",
     "path>=17.1.1",
-    "pyarrow>=23.0.0",
     "requests>=2.32.5",
     "scikit-learn>=1.8.0",
     "seaborn>=0.13.2",

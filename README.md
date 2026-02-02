@@ -133,3 +133,25 @@ A client has sites (gas stations) and a site has tanks. Inspectors inspect tanks
 - Commit frequently
 - Write and include tests
 - I prefer `uv` to `pip` for package management. Regardless of how you manage your packages, please be sure to include a `pyproject.toml`.
+
+---
+
+## How to run
+
+Train the model and save artifacts:
+
+```bash
+python main.py train --data-dir data --output-dir artifacts --horizon-days 120
+```
+
+Generate predictions:
+
+```bash
+python main.py predict --data-dir data --model-path artifacts/model.joblib --output-path artifacts/predictions.parquet
+```
+
+Run tests:
+
+```bash
+python -m unittest
+```
