@@ -1,0 +1,13 @@
+pandas
+numpy
+requests
+Path
+scikit-learn
+matplotlib
+seaborn
+ipykernel
+pyarrow
+fastparquet
+sys
+logging
+setuptools
