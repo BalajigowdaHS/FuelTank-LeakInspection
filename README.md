@@ -147,7 +147,7 @@ Use the project root to keep paths portable. Adjust `DATA_DIR` only if your data
 Clone the repo:
 
 ```bash
-git clone <YOUR_REPO_URL>
+git clone <titan-ds-assessment>
 cd titan-ds-assessment
 ```
 
