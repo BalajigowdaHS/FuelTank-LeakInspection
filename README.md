@@ -13,7 +13,7 @@ Included components:
 - Multiple model families and tuning
 - Imbalance-aware evaluation (PR AUC primary)
 - Cost-based threshold optimization
-- Reproducible CLI training, testing, and prediction
+- Reproducible training, testing, and prediction
 
 ---
 
@@ -37,7 +37,7 @@ Input parquet tables:
 - `site_master`
 - `client_master`
 - `inspector_master`
-- enum lookup tables
+- `enum lookup tables`
 
 ---
 
@@ -59,12 +59,12 @@ Inspection features:
 - `air_temp_f`
 - `ground_temp_f`
 - `inventory_variance_gpd`
-- corrosion severity
-- ATG test result
-- inspection result
-- containment compromised
-- leak detection functional
-- corrective action required
+- `corrosion severity`
+- `ATG test result`
+- `inspection result`
+- `containment compromised`
+- `leak detection functional`
+- `corrective action required`
 
 Tank features:
 - `product_code`
@@ -79,10 +79,6 @@ Engineered time features:
 - `days_since_last_leak`
 - `effective_install_date` (reset after leak)
 
-Location context:
-- `site_state`
-- `company_state`
-- latitude and longitude
 
 Cleaning steps:
 - numeric coercion
@@ -198,6 +194,26 @@ pip install -r requirements.txt
 
 ## How To Run The Pipeline
 Run all commands from the repository root.
+
+### Data Ingestion Check
+Verify all required parquet files are present and loadable:
+
+```powershell
+python -c "from src.components.data_ingestion import load_tables; load_tables('data')"
+```
+
+Expected output: a list of loaded tables with shapes.
+
+---
+
+### Build Training Frame Only (Optional)
+Use this to validate feature engineering and label construction without training:
+
+```powershell
+python -c "from src.components.data_transformation import build_training_frame; build_training_frame(data_dir='data', horizon_days=120)"
+```
+
+---
 
 ### Train Baseline Model
 ```powershell
