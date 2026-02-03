@@ -81,26 +81,26 @@ Engineered time features:
 
 
 Cleaning steps:
-- numeric coercion
-- IQR outlier capping
-- median imputation
-- categorical casting
-- boolean normalization
+- `numeric coercion`
+- `IQR outlier capping`
+- `median imputation`
+- `categorical casting`
+- `boolean normalization`
 
 ---
 
 ## Models Trained
 Four model families were trained and tuned:
-- Logistic Regression (baseline)
-- Random Forest
-- Gradient Boosting
-- XGBoost
+- `Logistic Regression` (baseline)
+- `Random Forest`
+- `Gradient Boosting`
+- `XGBoost`
 
 Hyperparameter tuning used:
 - `RandomizedSearchCV`
-- stratified CV
-- PR AUC scoring
-- controlled search budget
+- `stratified CV`
+- `PR AUC scoring`
+- `controlled search budget`
 
 ---
 
@@ -277,4 +277,4 @@ Outputs:
 
 ## Notes
 - All provided datasets and generated artifacts are stored in parquet or CSV with accompanying JSON summaries.
-- The pipeline is designed to run without notebooks and supports reproducible CLI execution.
+
