@@ -1,5 +1,4 @@
 from pathlib import Path
-
 import pandas as pd
 
 
@@ -18,13 +17,20 @@ REQUIRED_FILES = [
 ]
 
 
-def load_raw_tables(data_dir: Path) -> dict:
+def load_tables(data_dir: Path | str) -> dict[str, pd.DataFrame]:
+    """
+    Load all required Titan assessment parquet tables.
+
+    Returns dict of DataFrames keyed by logical table name.
+    Fails fast if any required file is missing.
+    """
     data_dir = Path(data_dir)
+
     missing = [f for f in REQUIRED_FILES if not (data_dir / f).exists()]
     if missing:
         raise FileNotFoundError(f"Missing data files: {missing}")
 
-    return {
+    tables = {
         "clients": pd.read_parquet(data_dir / "client_master.parquet"),
         "sites": pd.read_parquet(data_dir / "site_master.parquet"),
         "tanks": pd.read_parquet(data_dir / "tank_master.parquet"),
@@ -33,9 +39,14 @@ def load_raw_tables(data_dir: Path) -> dict:
         "leaks": pd.read_parquet(data_dir / "tank_leaks_training.parquet"),
         "products": pd.read_parquet(data_dir / "product_enum.parquet"),
         "materials": pd.read_parquet(data_dir / "material_enum.parquet"),
-        "inspection_results": pd.read_parquet(
-            data_dir / "inspection_result_enum.parquet"
-        ),
+        "inspection_results": pd.read_parquet(data_dir / "inspection_result_enum.parquet"),
         "atg_tests": pd.read_parquet(data_dir / "atg_test_result_enum.parquet"),
         "corrosions": pd.read_parquet(data_dir / "corrosion_severity_enum.parquet"),
     }
+
+    print("\nLoaded tables:")
+    for name, df in tables.items():
+        print(f"{name:20s} {df.shape}")
+
+    return tables
+

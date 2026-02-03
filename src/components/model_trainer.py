@@ -6,151 +6,250 @@ import json
 
 import numpy as np
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.linear_model import LogisticRegression
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
-from sklearn.metrics import (
-    average_precision_score,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
+import joblib
+
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.impute import SimpleImputer
-import joblib
-from xgboost import XGBClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    roc_auc_score,
+    average_precision_score,
+    precision_recall_fscore_support,
+    confusion_matrix,
+)
+
+
+# These are included in features for traceability, but must NOT be fed directly to the model.
+ID_COLS = ["inspection_event_id", "inspection_date", "client_id", "site_id", "tank_id"]
 
 
 @dataclass
-class TrainingArtifacts:
-    model_path: Path
-    metrics_path: Path
+class TrainConfig:
+    model_name: str = "logreg"  # "logreg" | "rf"
+    test_size: float = 0.2
+    random_state: int = 42
+
+    # ✅ Cost parameters (your business logic)
+    inspection_cost: float = 500.0        # FP
+    planned_repair_cost: float = 7000.0   # TP
+    failure_cost: float = 25000.0         # FN
+
+    threshold_grid_size: int = 201
+
+
+@dataclass
+class TrainArtifacts:
+    model: Pipeline
     metrics: dict
+    confusion_df: pd.DataFrame
+    threshold: float
+    cost_params: dict
 
 
-def _time_split(df: pd.DataFrame, time_col: str, test_size: float = 0.2):
-    df = df.sort_values(time_col).copy()
-    split_idx = int(len(df) * (1 - test_size))
-    train_df = df.iloc[:split_idx].copy()
-    test_df = df.iloc[split_idx:].copy()
-    return train_df, test_df
+def _build_preprocessor(X: pd.DataFrame, categorical_columns: list[str], numeric_columns: list[str]) -> ColumnTransformer:
+    cat_cols = [c for c in categorical_columns if c in X.columns]
+    num_cols = [c for c in numeric_columns if c in X.columns]
 
+    numeric_pipe = Pipeline(steps=[
+        ("imputer", SimpleImputer(strategy="median")),
+    ])
 
-def train_model(
-    features: pd.DataFrame,
-    labels: pd.Series,
-    full_frame: pd.DataFrame,
-    categorical_columns: list,
-    numeric_columns: list,
-    output_dir: Path,
-    time_col: str = "inspection_date",
-    model_names: list[str] | None = None,
-) -> TrainingArtifacts:
-    output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    cat_pipe = Pipeline(steps=[
+        ("imputer", SimpleImputer(strategy="most_frequent")),
+        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=True)),
+    ])
 
-    df = full_frame.copy()
-    df["label"] = labels.values
-    df = df.dropna(subset=[time_col])
-
-    train_df, test_df = _time_split(df, time_col=time_col, test_size=0.2)
-
-    X_train = train_df[features.columns]
-    y_train = train_df["label"]
-    X_test = test_df[features.columns]
-    y_test = test_df["label"]
-
-    numeric_transformer = Pipeline(
-        steps=[
-            ("imputer", SimpleImputer(strategy="median")),
-        ]
-    )
-    categorical_transformer = Pipeline(
-        steps=[
-            ("imputer", SimpleImputer(strategy="most_frequent")),
-            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=True)),
-        ]
-    )
-
-    preprocessor = ColumnTransformer(
+    return ColumnTransformer(
         transformers=[
-            ("num", numeric_transformer, numeric_columns),
-            ("cat", categorical_transformer, categorical_columns),
+            ("num", numeric_pipe, num_cols),
+            ("cat", cat_pipe, cat_cols),
         ],
         remainder="drop",
     )
 
-    pos = int(y_train.sum())
-    neg = int(len(y_train) - pos)
-    scale_pos_weight = (neg / pos) if pos > 0 else 1.0
 
-    models = {
-        "logreg": LogisticRegression(
-            max_iter=2000,
+def _build_model(model_name: str):
+    model_name = model_name.lower()
+    if model_name == "logreg":
+        return LogisticRegression(
+            solver="liblinear",
             class_weight="balanced",
-            solver="saga",
-            n_jobs=-1,
-        ),
-        "rf": RandomForestClassifier(
-            n_estimators=300,
-            class_weight="balanced",
+            max_iter=400
+        )
+    if model_name == "rf":
+        return RandomForestClassifier(
+            n_estimators=500,
             random_state=42,
-            n_jobs=-1,
-        ),
-        "gb": GradientBoostingClassifier(random_state=42),
-        "xgb": XGBClassifier(
-            n_estimators=300,
-            learning_rate=0.1,
-            max_depth=6,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            scale_pos_weight=scale_pos_weight,
-            eval_metric="logloss",
-            random_state=42,
-            n_jobs=-1,
-        ),
+            class_weight="balanced_subsample",
+            n_jobs=-1
+        )
+    raise ValueError("model_name must be one of: logreg, rf")
+
+
+def _predict_proba(pipe: Pipeline, X: pd.DataFrame) -> np.ndarray:
+    if hasattr(pipe, "predict_proba"):
+        return pipe.predict_proba(X)[:, 1]
+    s = pipe.decision_function(X)
+    return (s - s.min()) / (s.max() - s.min() + 1e-9)
+
+
+def _confusion_from_probs(y_true: np.ndarray, y_prob: np.ndarray, threshold: float):
+    y_pred = (y_prob >= threshold).astype(int)
+    tp = int(((y_true == 1) & (y_pred == 1)).sum())
+    fp = int(((y_true == 0) & (y_pred == 1)).sum())
+    tn = int(((y_true == 0) & (y_pred == 0)).sum())
+    fn = int(((y_true == 1) & (y_pred == 0)).sum())
+    return tp, fp, tn, fn
+
+
+def total_cost(tp: int, fp: int, tn: int, fn: int,
+               inspection_cost: float,
+               planned_repair_cost: float,
+               failure_cost: float) -> float:
+    """
+    Cost model:
+      TN: 0
+      FP: inspection_cost
+      TP: planned_repair_cost
+      FN: failure_cost
+    """
+    return (fp * inspection_cost) + (tp * planned_repair_cost) + (fn * failure_cost)
+
+
+def _best_threshold_by_cost(y_true: np.ndarray, y_prob: np.ndarray, cfg: TrainConfig) -> dict:
+    thresholds = np.linspace(0.0, 1.0, cfg.threshold_grid_size)
+    best = None
+
+    for t in thresholds:
+        tp, fp, tn, fn = _confusion_from_probs(y_true, y_prob, float(t))
+        c = total_cost(
+            tp, fp, tn, fn,
+            inspection_cost=cfg.inspection_cost,
+            planned_repair_cost=cfg.planned_repair_cost,
+            failure_cost=cfg.failure_cost,
+        )
+        if best is None or c < best["total_cost"]:
+            best = {
+                "threshold": float(t),
+                "total_cost": float(c),
+                "tp": tp, "fp": fp, "tn": tn, "fn": fn
+            }
+    return best
+
+
+def train_and_evaluate(
+    features: pd.DataFrame,
+    labels: pd.Series,
+    categorical_columns: list[str],
+    numeric_columns: list[str],
+    cfg: TrainConfig = TrainConfig(),
+) -> TrainArtifacts:
+
+    y = labels.astype(int).values
+    X = features.drop(columns=[c for c in ID_COLS if c in features.columns]).copy()
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y,
+        test_size=cfg.test_size,
+        random_state=cfg.random_state,
+        stratify=y if len(np.unique(y)) > 1 else None,
+    )
+
+    preprocess = _build_preprocessor(X_train, categorical_columns, numeric_columns)
+    model = _build_model(cfg.model_name)
+
+    pipe = Pipeline(steps=[
+        ("preprocess", preprocess),
+        ("model", model),
+    ])
+    pipe.fit(X_train, y_train)
+
+    p_test = _predict_proba(pipe, X_test)
+
+    metrics = {
+        "model": cfg.model_name,
+        "test_size": cfg.test_size,
+        "n_test": int(len(y_test)),
+        "pos_rate_test": float(y_test.mean()) if len(y_test) else float("nan"),
     }
 
-    if model_names is not None:
-        models = {k: v for k, v in models.items() if k in model_names}
-        if not models:
-            raise ValueError(f"No matching models found for: {model_names}")
+    if len(np.unique(y_test)) > 1:
+        metrics["roc_auc"] = float(roc_auc_score(y_test, p_test))
+        metrics["average_precision"] = float(average_precision_score(y_test, p_test))
+    else:
+        metrics["roc_auc"] = float("nan")
+        metrics["average_precision"] = float("nan")
 
-    metrics = {"per_model": {}}
-    best_name = None
-    best_score = -1.0
-    best_clf = None
+    # Choose threshold by minimizing total cost
+    best = _best_threshold_by_cost(y_test, p_test, cfg)
+    thr = best["threshold"]
 
-    for name, model in models.items():
-        clf = Pipeline(steps=[("preprocess", preprocessor), ("model", model)])
-        clf.fit(X_train, y_train)
+    y_pred = (p_test >= thr).astype(int)
+    prec, rec, f1, _ = precision_recall_fscore_support(y_test, y_pred, average="binary", zero_division=0)
 
-        proba = clf.predict_proba(X_test)[:, 1]
-        preds = (proba >= 0.5).astype(int)
+    # Confusion matrix
+    cm = confusion_matrix(y_test, y_pred)
+    confusion_df = pd.DataFrame(cm, index=["true_0", "true_1"], columns=["pred_0", "pred_1"])
 
-        m = {
-            "roc_auc": float(roc_auc_score(y_test, proba)),
-            "average_precision": float(average_precision_score(y_test, proba)),
-            "f1": float(f1_score(y_test, preds)),
-            "precision": float(precision_score(y_test, preds, zero_division=0)),
-            "recall": float(recall_score(y_test, preds)),
-            "test_size": int(len(y_test)),
-            "positive_rate_test": float(y_test.mean()),
-        }
-        metrics["per_model"][name] = m
-        if m["average_precision"] > best_score:
-            best_score = m["average_precision"]
-            best_name = name
-            best_clf = clf
+    # Per-row average cost (nice KPI for slides)
+    avg_cost = best["total_cost"] / max(1, len(y_test))
 
-    metrics["best_model"] = best_name
+    cost_params = {
+        "inspection_cost": float(cfg.inspection_cost),
+        "planned_repair_cost": float(cfg.planned_repair_cost),
+        "failure_cost": float(cfg.failure_cost),
+    }
 
-    model_path = output_dir / "model.joblib"
-    metrics_path = output_dir / "metrics.json"
+    metrics.update({
+        "best_threshold": float(thr),
+        "total_cost_test": float(best["total_cost"]),
+        "avg_cost_per_inspection_test": float(avg_cost),
+        "tp": int(best["tp"]),
+        "fp": int(best["fp"]),
+        "tn": int(best["tn"]),
+        "fn": int(best["fn"]),
+        "precision": float(prec),
+        "recall": float(rec),
+        "f1": float(f1),
+        **cost_params,
+    })
 
-    joblib.dump(best_clf, model_path)
-    metrics_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    return TrainArtifacts(
+        model=pipe,
+        metrics=metrics,
+        confusion_df=confusion_df,
+        threshold=thr,
+        cost_params=cost_params,
+    )
 
-    return TrainingArtifacts(model_path=model_path, metrics_path=metrics_path, metrics=metrics)
+
+def save_artifacts(
+    art: TrainArtifacts,
+    models_dir: str | Path = "models",
+    outputs_dir: str | Path = "outputs",
+) -> None:
+    models_dir = Path(models_dir)
+    outputs_dir = Path(outputs_dir)
+    models_dir.mkdir(parents=True, exist_ok=True)
+    outputs_dir.mkdir(parents=True, exist_ok=True)
+
+    # Save ONE joblib that contains model + threshold + cost params
+    bundle = {
+        "model": art.model,
+        "threshold": art.threshold,
+        "cost_params": art.cost_params,
+        "id_cols": ID_COLS,
+    }
+    joblib.dump(bundle, models_dir / "model.pkl")
+
+    # Save metrics.json (includes cost)
+    with (outputs_dir / "metrics.json").open("w", encoding="utf-8") as f:
+        json.dump(art.metrics, f, indent=2)
+
+    # Save confusion matrix
+    art.confusion_df.to_csv(outputs_dir / "confusion_matrix.csv", index=True)
+

@@ -1,0 +1,21 @@
+{
+  "model": "logreg",
+  "test_size": 0.2,
+  "n_test": 52361,
+  "pos_rate_test": 0.005786749680105422,
+  "roc_auc": 0.8925862965488988,
+  "average_precision": 0.04306355909970239,
+  "best_threshold": 0.865,
+  "total_cost_test": 6513000.0,
+  "avg_cost_per_inspection_test": 124.38647084662249,
+  "tp": 129,
+  "fp": 2520,
+  "tn": 49538,
+  "fn": 174,
+  "precision": 0.04869762174405436,
+  "recall": 0.42574257425742573,
+  "f1": 0.08739837398373984,
+  "inspection_cost": 500.0,
+  "planned_repair_cost": 7000.0,
+  "failure_cost": 25000.0
+}

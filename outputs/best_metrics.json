@@ -1,0 +1,17 @@
+{
+  "model": "xgb",
+  "status": "ok",
+  "cv_average_precision": 0.16391920270669177,
+  "test_average_precision": 0.19835750635346716,
+  "test_roc_auc": 0.9350586845177378,
+  "best_threshold": 0.04,
+  "total_cost_test": 1726500.0,
+  "precision": 0.18181818181818182,
+  "recall": 0.40860215053763443,
+  "f1": 0.25165562913907286,
+  "tp": 38,
+  "fp": 171,
+  "tn": 15736,
+  "fn": 55,
+  "best_params": "{\"model__subsample\": 1.0, \"model__n_estimators\": 600, \"model__max_depth\": 5, \"model__learning_rate\": 0.1, \"model__colsample_bytree\": 1.0}"
+}
