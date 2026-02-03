@@ -37,7 +37,7 @@ Input parquet tables:
 - `site_master`
 - `client_master`
 - `inspector_master`
-- enum lookup tables
+- `enum lookup tables`
 
 ---
 
@@ -59,12 +59,12 @@ Inspection features:
 - `air_temp_f`
 - `ground_temp_f`
 - `inventory_variance_gpd`
-- corrosion severity
-- ATG test result
-- inspection result
-- containment compromised
-- leak detection functional
-- corrective action required
+- `corrosion severity`
+- `ATG test result`
+- `inspection result`
+- `containment compromised`
+- `leak detection functional`
+- `corrective action required`
 
 Tank features:
 - `product_code`
@@ -79,32 +79,28 @@ Engineered time features:
 - `days_since_last_leak`
 - `effective_install_date` (reset after leak)
 
-Location context:
-- `site_state`
-- `company_state`
-- latitude and longitude
 
 Cleaning steps:
-- numeric coercion
-- IQR outlier capping
-- median imputation
-- categorical casting
-- boolean normalization
+- `numeric coercion`
+- `IQR outlier capping`
+- `median imputation`
+- `categorical casting`
+- `boolean normalization`
 
 ---
 
 ## Models Trained
 Four model families were trained and tuned:
-- Logistic Regression (baseline)
-- Random Forest
-- Gradient Boosting
-- XGBoost
+- `Logistic Regression` (baseline)
+- `Random Forest`
+- `Gradient Boosting`
+- `XGBoost`
 
 Hyperparameter tuning used:
 - `RandomizedSearchCV`
-- stratified CV
-- PR AUC scoring
-- controlled search budget
+- `stratified CV`
+- `PR AUC scoring`
+- `controlled search budget`
 
 ---
 
@@ -261,4 +257,4 @@ Outputs:
 
 ## Notes
 - All provided datasets and generated artifacts are stored in parquet or CSV with accompanying JSON summaries.
-- The pipeline is designed to run without notebooks and supports reproducible CLI execution.
+
