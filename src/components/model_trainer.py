@@ -46,6 +46,7 @@ def train_model(
     numeric_columns: list,
     output_dir: Path,
     time_col: str = "inspection_date",
+    model_names: list[str] | None = None,
 ) -> TrainingArtifacts:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -111,6 +112,11 @@ def train_model(
             n_jobs=-1,
         ),
     }
+
+    if model_names is not None:
+        models = {k: v for k, v in models.items() if k in model_names}
+        if not models:
+            raise ValueError(f"No matching models found for: {model_names}")
 
     metrics = {"per_model": {}}
     best_name = None

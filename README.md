@@ -136,6 +136,12 @@ A client has sites (gas stations) and a site has tanks. Inspectors inspect tanks
 
 ---
 
+## Paths
+
+Use the project root to keep paths portable. Adjust `DATA_DIR` only if your data lives elsewhere.
+
+---
+
 ## How to run
 
 Clone the repo:

@@ -170,6 +170,7 @@ def build_training_frame(
     data_dir: Path,
     horizon_days: int = 120,
     sample_frac: float | None = None,
+    max_rows: int | None = None,
 ) -> TransformationOutput:
     tables = load_raw_tables(data_dir)
 
@@ -217,6 +218,12 @@ def build_training_frame(
         inspections["tank_id"].isin(tanks["tank_id"])
     ].copy()
 
+    if sample_frac is not None and 0 < sample_frac < 1:
+        inspections = inspections.sample(frac=sample_frac, random_state=42)
+
+    if max_rows is not None and max_rows > 0 and len(inspections) > max_rows:
+        inspections = inspections.sample(n=max_rows, random_state=42)
+
     left = inspections.sort_values(["inspection_date"] + KEYS, kind="mergesort").reset_index(
         drop=True
     )
@@ -249,9 +256,6 @@ def build_training_frame(
     )
 
     df = df.drop_duplicates(subset=INSPECTION_KEYS).copy()
-
-    if sample_frac is not None and 0 < sample_frac < 1:
-        df = df.sample(frac=sample_frac, random_state=42)
 
     features = df[feature_columns].copy()
     labels = df["leak"].copy()
