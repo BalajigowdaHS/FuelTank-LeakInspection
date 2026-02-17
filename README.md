@@ -1,6 +1,6 @@
-# Titan Cloud DS Intern Technical Assessment
+# Fuel Tank Leak Inspection
 
-## Assessment Brief
+## Objective
 Build software that ingests fuel tank inspection and related parquet records and trains a predictive model for tank leaks. Leaks are rare events (prevalence was intentionally increased in this dataset). The solution must run from the command line, avoid questionable dependencies, and be implemented in Python (shell scripts allowed). Provide a repo link and a README with runnable commands (not a notebook).
 
 ## Project Overview
